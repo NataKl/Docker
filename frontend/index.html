@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flask Docker Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-healthy {
+            background-color: #4CAF50;
+        }
+
+        .status-error {
+            background-color: #f44336;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .info-item {
+            margin: 10px 0;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #555;
+            display: inline-block;
+            min-width: 120px;
+        }
+
+        .info-value {
+            color: #333;
+        }
+
+        .calculator-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .calculator-section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+
+        .calculator-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .calc-form {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px solid #667eea;
+        }
+
+        .calc-form h3 {
+            color: #764ba2;
+            margin-bottom: 15px;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 8px;
+            border-left: 4px solid #4CAF50;
+            font-size: 18px;
+            font-weight: bold;
+            color: #2e7d32;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        .result.error {
+            background: #ffebee;
+            border-left-color: #f44336;
+            color: #c62828;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .endpoints-list {
+            list-style: none;
+        }
+
+        .endpoints-list li {
+            padding: 8px;
+            margin: 5px 0;
+            background: #f0f0f0;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .loading {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+        }
+
+        .refresh-btn {
+            margin-top: 15px;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        pre {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 0.85em;
+        }
+
+        .timestamp {
+            font-size: 0.85em;
+            color: #888;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🐳 Flask Docker Dashboard</h1>
+            <p class="subtitle">Мониторинг и управление Flask бэкендом</p>
+        </header>
+
+        <div class="dashboard">
+            <!-- Статус приложения -->
+            <div class="card">
+                <h2><span class="status-indicator status-healthy" id="statusIndicator"></span>Статус приложения</h2>
+                <div id="statusContent" class="loading">Загрузка...</div>
+                <button class="refresh-btn" onclick="loadStatus()">🔄 Обновить</button>
+            </div>
+
+            <!-- Здоровье системы -->
+            <div class="card">
+                <h2>❤️ Здоровье системы</h2>
+                <div id="healthContent" class="loading">Загрузка...</div>
+                <button class="refresh-btn" onclick="loadHealth()">🔄 Обновить</button>
+            </div>
+
+            <!-- Информация о контейнере -->
+            <div class="card">
+                <h2>ℹ️ Информация о контейнере</h2>
+                <div id="infoContent" class="loading">Загрузка...</div>
+                <button class="refresh-btn" onclick="loadInfo()">🔄 Обновить</button>
+            </div>
+
+            <!-- Доступные эндпоинты -->
+            <div class="card">
+                <h2>🔗 Доступные эндпоинты</h2>
+                <div id="endpointsContent" class="loading">Загрузка...</div>
+                <button class="refresh-btn" onclick="loadEndpoints()">🔄 Обновить</button>
+            </div>
+        </div>
+
+        <!-- Калькулятор -->
+        <div class="calculator-section">
+            <h2>🧮 Калькулятор</h2>
+            <div class="calculator-grid">
+                <!-- Умножение -->
+                <div class="calc-form">
+                    <h3>✖️ Умножение</h3>
+                    <div class="input-group">
+                        <label for="multiplyA">Число A:</label>
+                        <input type="number" id="multiplyA" value="5">
+                    </div>
+                    <div class="input-group">
+                        <label for="multiplyB">Число B:</label>
+                        <input type="number" id="multiplyB" value="3">
+                    </div>
+                    <button onclick="calculateMultiply()">Умножить</button>
+                    <div class="result" id="multiplyResult"></div>
+                </div>
+
+                <!-- Деление -->
+                <div class="calc-form">
+                    <h3>➗ Деление</h3>
+                    <div class="input-group">
+                        <label for="divideA">Число A:</label>
+                        <input type="number" id="divideA" value="10">
+                    </div>
+                    <div class="input-group">
+                        <label for="divideB">Число B:</label>
+                        <input type="number" id="divideB" value="2">
+                    </div>
+                    <button onclick="calculateDivide()">Разделить</button>
+                    <div class="result" id="divideResult"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5000';
+
+        // Загрузка статуса приложения
+        async function loadStatus() {
+            try {
+                const response = await fetch(`${API_URL}/`);
+                const data = await response.json();
+                document.getElementById('statusContent').innerHTML = `
+                    <div class="info-item">
+                        <span class="info-label">Сообщение:</span>
+                        <span class="info-value">${data.message}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Статус:</span>
+                        <span class="info-value">${data.status}</span>
+                    </div>
+                    <div class="timestamp">⏰ ${new Date(data.timestamp).toLocaleString('ru-RU')}</div>
+                `;
+                document.getElementById('statusIndicator').className = 'status-indicator status-healthy';
+            } catch (error) {
+                document.getElementById('statusContent').innerHTML = `
+                    <div class="info-item" style="border-left-color: #f44336;">
+                        <span class="info-value" style="color: #f44336;">❌ Ошибка подключения к бэкенду</span>
+                    </div>
+                `;
+                document.getElementById('statusIndicator').className = 'status-indicator status-error';
+            }
+        }
+
+        // Загрузка здоровья системы
+        async function loadHealth() {
+            try {
+                const response = await fetch(`${API_URL}/health`);
+                const data = await response.json();
+                document.getElementById('healthContent').innerHTML = `
+                    <div class="info-item">
+                        <span class="info-label">Статус:</span>
+                        <span class="info-value">✅ ${data.status}</span>
+                    </div>
+                    <div class="timestamp">⏰ ${new Date(data.timestamp).toLocaleString('ru-RU')}</div>
+                `;
+            } catch (error) {
+                document.getElementById('healthContent').innerHTML = `
+                    <div class="info-item" style="border-left-color: #f44336;">
+                        <span class="info-value" style="color: #f44336;">❌ Ошибка проверки здоровья</span>
+                    </div>
+                `;
+            }
+        }
+
+        // Загрузка информации о контейнере
+        async function loadInfo() {
+            try {
+                const response = await fetch(`${API_URL}/info`);
+                const data = await response.json();
+                document.getElementById('infoContent').innerHTML = `
+                    <div class="info-item">
+                        <span class="info-label">Hostname:</span>
+                        <span class="info-value">${data.hostname}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Платформа:</span>
+                        <span class="info-value">${data.platform}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">App Name:</span>
+                        <span class="info-value">${data.environment.APP_NAME}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Version:</span>
+                        <span class="info-value">${data.environment.APP_VERSION}</span>
+                    </div>
+                `;
+            } catch (error) {
+                document.getElementById('infoContent').innerHTML = `
+                    <div class="info-item" style="border-left-color: #f44336;">
+                        <span class="info-value" style="color: #f44336;">❌ Ошибка загрузки информации</span>
+                    </div>
+                `;
+            }
+        }
+
+        // Загрузка списка эндпоинтов
+        async function loadEndpoints() {
+            try {
+                const response = await fetch(`${API_URL}/test`);
+                const data = await response.json();
+                const endpointsList = data.endpoints.map(ep => `<li>${ep}</li>`).join('');
+                document.getElementById('endpointsContent').innerHTML = `
+                    <ul class="endpoints-list">
+                        ${endpointsList}
+                    </ul>
+                `;
+            } catch (error) {
+                document.getElementById('endpointsContent').innerHTML = `
+                    <div class="info-item" style="border-left-color: #f44336;">
+                        <span class="info-value" style="color: #f44336;">❌ Ошибка загрузки эндпоинтов</span>
+                    </div>
+                `;
+            }
+        }
+
+        // Умножение
+        async function calculateMultiply() {
+            const a = document.getElementById('multiplyA').value;
+            const b = document.getElementById('multiplyB').value;
+            const resultDiv = document.getElementById('multiplyResult');
+            
+            try {
+                const response = await fetch(`${API_URL}/multiply/${a}/${b}`);
+                const data = await response.json();
+                resultDiv.className = 'result show';
+                resultDiv.innerHTML = `✅ Результат: ${data.a} × ${data.b} = ${data.result}`;
+            } catch (error) {
+                resultDiv.className = 'result show error';
+                resultDiv.innerHTML = '❌ Ошибка вычисления';
+            }
+        }
+
+        // Деление
+        async function calculateDivide() {
+            const a = document.getElementById('divideA').value;
+            const b = document.getElementById('divideB').value;
+            const resultDiv = document.getElementById('divideResult');
+            
+            try {
+                const response = await fetch(`${API_URL}/divide/${a}/${b}`);
+                const data = await response.json();
+                
+                if (data.error) {
+                    resultDiv.className = 'result show error';
+                    resultDiv.innerHTML = `❌ ${data.error}`;
+                } else {
+                    resultDiv.className = 'result show';
+                    resultDiv.innerHTML = `✅ Результат: ${data.a} ÷ ${data.b} = ${data.result.toFixed(2)}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result show error';
+                resultDiv.innerHTML = '❌ Ошибка вычисления';
+            }
+        }
+
+        // Загрузка всех данных при старте
+        window.onload = function() {
+            loadStatus();
+            loadHealth();
+            loadInfo();
+            loadEndpoints();
+        };
+
+        // Автообновление каждые 10 секунд
+        setInterval(() => {
+            loadStatus();
+            loadHealth();
+        }, 10000);
+    </script>
+</body>
+</html>
